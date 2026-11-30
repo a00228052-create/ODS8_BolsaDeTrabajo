@@ -1,3 +1,5 @@
+Este documento corresponde a una entrega anterior. Las capturas y cifras describen esa fecha. Para la versión actual, consulta la [guía de documentos](README.md).
+
 Sesión 5. Buscar servicio
 
 Gonzalo Martínez Zermeño
@@ -41,6 +43,6 @@ El formulario recibió el oficio y el trabajador correctos. También se revisaro
 
 ![Selección en el formulario](capturas/05_gonzalo_seleccion_formulario.png)
 
-En esa sesión todavía estaban pendientes el guardado compartido y un error en la ventana de tabla. El avance actual está explicado en [Cambios en la aplicación](07_interfaz_y_modelo_ingresos.md).
+En esa sesión todavía estaban pendientes el guardado compartido y un error en la ventana de tabla. El avance actual está explicado en [Guía de la versión actual](README.md).
 
 Estos cambios ayudan a que el cliente encuentre opciones antes de pedir un servicio. Ver la zona y la disponibilidad facilita la elección, y pasar esos datos al formulario evita escribirlos otra vez.

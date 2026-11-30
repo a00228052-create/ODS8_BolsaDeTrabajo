@@ -1,9 +1,9 @@
-Ofivanta. Carga y fluidez
+Carga y búsqueda
 
-30 de noviembre de 2026.
+Al escribir en el buscador, la app espera una pausa breve antes de actualizar los resultados. Así no reconstruye todas las tarjetas con cada letra. Enter aplica la búsqueda de inmediato y Escape borra el texto escrito.
 
-El buscador espera una pausa breve al escribir para actualizar los resultados. Así se puede completar una palabra sin reconstruir las tarjetas con cada letra. Si los datos no cambiaron, se conservan las tarjetas, la selección y el desplazamiento.
+Cuando no hay resultados, aparece una opción para quitar los filtros y volver al catálogo. Si los datos no cambiaron, las tarjetas, la selección y el desplazamiento se conservan.
 
-Los marcadores del Inicio solo se vuelven a dibujar cuando cambia su información. El mapa reintenta cargar los mosaicos visibles que fallaron al recuperar la conexión, sin pedir de nuevo los que ya están cargados.
+El Inicio acepta horas con punto o coma decimal, como 2.5 o 2,5. Revisa los intervalos de media hora antes de pasar al catálogo y muestra el problema en la misma pantalla.
 
-Se revisaron los archivos actuales del proyecto y la documentación para evitar menciones ajenas al nombre Ofivanta. Se conservan las licencias de los recursos y los registros existentes del proyecto.
+Los marcadores del mapa se actualizan cuando cambia su información. Si alguna parte no carga, se vuelve a intentar después. Las imágenes que ya están disponibles se conservan. Sin conexión todavía se pueden consultar los datos locales del servicio.

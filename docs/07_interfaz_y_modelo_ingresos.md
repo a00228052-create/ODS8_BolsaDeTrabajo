@@ -1,3 +1,5 @@
+Este documento corresponde a una entrega anterior. Las capturas y cifras describen esa fecha. Para la versión actual, consulta la [guía de documentos](README.md).
+
 Ofivanta. Cambios en la aplicación
 
 20 de noviembre de 2026

@@ -1,3 +1,5 @@
+Este documento corresponde a una entrega anterior. Las capturas y cifras describen esa fecha. Para la versión actual, consulta la [guía de documentos](README.md).
+
 Sesión 3. Base de Ofivanta
 
 Equipo Ofivanta
@@ -6,7 +8,7 @@ ODS 8: Trabajo Decente y Crecimiento Económico
 
 En esta sesión se preparó la base del proyecto con un menú y cinco ventanas en tkinter. La idea era tener una parte para cada integrante y después adaptarla a una aplicación de servicios para el hogar.
 
-Este documento muestra cómo era esa primera versión. Las funciones actuales están en [Cambios en la aplicación](07_interfaz_y_modelo_ingresos.md).
+Este documento muestra cómo era esa primera versión. Las funciones actuales están en [Guía de la versión actual](README.md).
 
 Para abrir el proyecto, se necesita Python con tkinter. Desde la carpeta del repositorio se ejecuta:
 
