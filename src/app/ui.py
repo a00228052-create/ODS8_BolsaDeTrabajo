@@ -23,6 +23,8 @@ def aplicar_estilo(parent):
     if getattr(root, "_estilo_ofivanta", False):
         return
     root._estilo_ofivanta = True
+    from .diseno import preparar_fuente
+    familia = preparar_fuente(root)
     estilo = ttk.Style(root)
     estilo.theme_use("clam")
     tkfont.nametofont("TkDefaultFont", root=root).configure(family="Segoe UI", size=10)
@@ -60,13 +62,21 @@ def aplicar_estilo(parent):
     estilo.configure("TLabelframe", background=FONDO, bordercolor=BORDE)
     estilo.configure("TLabelframe.Label", background=FONDO, foreground=GRIS)
     redondear_controles(root,estilo)
+    for nombre, tamano, peso in [("TLabel",10,"normal"),("TButton",10,"normal"),("TEntry",10,"normal"),
+            ("TCombobox",10,"normal"),("Title.TLabel",22,"bold"),("Subtitle.TLabel",12,"bold"),
+            ("Small.TLabel",9,"normal"),("Accent.TLabel",11,"bold")]:
+        estilo.configure(nombre, font=(familia,tamano,peso))
+    tkfont.nametofont("TkDefaultFont",root=root).configure(family=familia,size=10)
 
 
 def crear_ventana(parent, titulo, ancho=980, alto=650):
     aplicar_estilo(parent)
     raiz=parent._root()
     if hasattr(raiz,"navegador"):
-        return raiz.navegador.crear(titulo)
+        vista = raiz.navegador.crear(titulo)
+        from .diseno import actualizar_colores
+        vista.after_idle(lambda: actualizar_colores(vista) if vista.winfo_exists() else None)
+        return vista
     win = tk.Toplevel(parent)
     win.title("Ofivanta | " + titulo)
     win.configure(bg=FONDO)
@@ -90,6 +100,21 @@ def encabezado(parent, titulo, descripcion):
     ttk.Label(box, text=descripcion, style="Muted.TLabel", wraplength=850).pack(anchor="w", pady=(5,0))
 
 
+def area_desplazable(parent):
+    area=ttk.Frame(parent)
+    area.pack(fill="both",expand=True)
+    canvas=tk.Canvas(area,bg=FONDO,highlightthickness=0)
+    barra=ttk.Scrollbar(area,orient="vertical",command=canvas.yview)
+    canvas.configure(yscrollcommand=barra.set)
+    barra.pack(side="right",fill="y")
+    canvas.pack(side="left",fill="both",expand=True)
+    contenido=ttk.Frame(canvas,padding=(0,0,12,12))
+    elemento=canvas.create_window((0,0),window=contenido,anchor="nw")
+    contenido.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>",lambda e:canvas.itemconfigure(elemento,width=e.width))
+    return contenido,canvas
+
+
 def tarjeta(parent, **kwargs):
     card=tk.Frame(parent,bg="white",**kwargs)
     try:
@@ -107,8 +132,16 @@ def tarjeta(parent, **kwargs):
         r=min(14,ancho/2,alto/2)
         puntos=[r,1,ancho-r,1,ancho-1,1,ancho-1,r,ancho-1,alto-r,
             ancho-1,alto-1,ancho-r,alto-1,r,alto-1,1,alto-1,1,alto-r,1,r,1,1]
-        lienzo.create_polygon(puntos,smooth=True,splinesteps=24,fill="white",outline=BORDE,width=1)
+        from .diseno import paleta
+        lienzo.create_polygon(puntos,smooth=True,splinesteps=24,fill=paleta(card)['surface'],outline=paleta(card)['border'],width=1)
     lienzo.bind("<Configure>",dibujar)
+    card._color_fondo='surface'
+    def tema_tarjeta():
+        from .diseno import paleta, color_fondo
+        card.configure(bg=paleta(card)['surface'])
+        lienzo.configure(bg=color_fondo(parent))
+        dibujar()
+    card.actualizar_tema=tema_tarjeta
     return card
 
 
@@ -162,6 +195,8 @@ def cargar_logo(parent, tamano=64):
     if tamano in root._logos_ofivanta:
         return root._logos_ofivanta[tamano]
     ruta = Path(__file__).resolve().parents[2] / "assets" / "ofivanta_logo_azul.png"
+    compacto=ruta.with_name('ofivanta_logo_compacto.png')
+    if tamano<=150 and compacto.exists():ruta=compacto
     if not ruta.exists():
         return None
     if not hasattr(root,"_logo_original"):
@@ -199,7 +234,9 @@ def imagen_redonda(root, relleno, borde, radio=12):
 
 def redondear_controles(root, estilo):
     # Se mantienen ttk.Button, su teclado y sus funciones originales.
-    root._fondos_botones=[]
+    from .diseno import paleta
+    p=paleta(root)
+    if not hasattr(root,'_fondos_botones'):root._fondos_botones=[]
     estilos=[
         ("TButton","white","#EFF6FF",BORDE,TEXTO),
         ("Primary.TButton",PRIMARIO,"#1D4ED8",PRIMARIO,"white"),
@@ -212,43 +249,78 @@ def redondear_controles(root, estilo):
         ("Active.Tab.TButton",SUAVE,"#BFDBFE",SUAVE,PRIMARIO),
     ]
     for indice,(nombre,normal,activo,borde,texto) in enumerate(estilos):
-        imagenes=[imagen_redonda(root,normal,borde),imagen_redonda(root,activo,activo),
-                  imagen_redonda(root,"#E2E8F0","#E2E8F0")]
-        root._fondos_botones.extend(imagenes)
-        elemento=f"Ofivanta{indice}.border"
-        estilo.element_create(elemento,"image",imagenes[0],("disabled",imagenes[2]),
-            ("pressed",imagenes[1]),("active",imagenes[1]),border=12,padding=0,sticky="nsew")
+        if nombre in ('TButton','Tab.TButton'):
+            normal,activo,borde,texto=p['surface'],p['soft'],p['border'],p['text']
+        elif nombre=='Active.Tab.TButton':
+            normal,activo,borde,texto=p['soft'],p['raised'],p['soft'],p['accent']
+        elif nombre=='Sidebar.TButton':normal,activo,borde=p['nav'],'#19336A',p['nav']
+        elif nombre=='Selected.Sidebar.TButton':normal,activo,borde='#2563EB','#1D4ED8','#2563EB'
+        elemento=f"OfivantaNativo{'Oscuro' if getattr(root,'_modo_oscuro',False) else 'Claro'}{indice}.border"
+        if elemento not in estilo.element_names():
+            imagenes=[imagen_redonda(root,normal,borde),imagen_redonda(root,activo,activo),
+                      imagen_redonda(root,p['border'],p['border']),imagen_redonda(root,normal,p['accent'])]
+            root._fondos_botones.extend(imagenes)
+            estilo.element_create(elemento,"image",imagenes[0],("disabled",imagenes[2]),
+                ("pressed",imagenes[1]),("active",imagenes[1]),("focus",imagenes[3]),border=12,padding=0,sticky="nsew")
         estilo.layout(nombre,[(elemento,{"sticky":"nsew","children":[
-            ("Button.focus",{"sticky":"nsew","children":[
-                ("Button.padding",{"sticky":"nsew","children":[("Button.label",{"sticky":"nsew"})]})]})]})])
-        estilo.configure(nombre,foreground=texto,padding=(16,10),borderwidth=0)
-        fondo=AZUL if "Sidebar" in nombre else FONDO
+            ("Button.padding",{"sticky":"nsew","children":[("Button.label",{"sticky":"nsew"})]})]})])
+        estilo.configure(nombre,foreground=texto,padding=(16,14),width=0,borderwidth=0,focusthickness=2,focuscolor=p['primary'])
+        fondo=p['nav'] if "Sidebar" in nombre else p['bg']
         estilo.configure(nombre,background=fondo)
         estilo.map(nombre,background=[("disabled",fondo),("!disabled",fondo)])
-        estilo.map(nombre,foreground=[("disabled","#64748B"),("active",texto),("!disabled",texto)])
-    estilo.configure("Sidebar.TButton",anchor="w",padding=(16,15))
-    estilo.configure("Selected.Sidebar.TButton",anchor="w",padding=(16,15))
+        estilo.map(nombre,foreground=[("disabled",p['muted']),("active",texto),("!disabled",texto)])
+    estilo.configure("Sidebar.TButton",anchor="center",padding=(6,7),font=(getattr(root,'fuente_app','Segoe UI'),9))
+    estilo.configure("Selected.Sidebar.TButton",anchor="center",padding=(6,7),font=(getattr(root,'fuente_app','Segoe UI'),9))
 
-    def adaptar_fondo(event):
-        boton=event.widget
-        if not isinstance(boton,ttk.Button):return
-        nombre=boton.cget("style") or "TButton"
+    def adaptar_fondo(boton):
+        if not isinstance(boton,(ttk.Button,ttk.Checkbutton,ttk.Radiobutton)):return
+        nombre=boton.cget("style") or boton.winfo_class()
         if nombre.startswith("Fondo"):
             nombre=nombre.split(".",1)[1]
         padre=boton.master
-        try:
-            color=padre.cget("background")
-        except tk.TclError:
-            color=FONDO
+        from .diseno import color_fondo
+        color=color_fondo(padre)
         if isinstance(padre,tk.Canvas):
             # El botón de la portada usa un fondo azul cercano al degradado.
             color="#192B4D" if nombre=="Hero.TButton" else color
         variante="Fondo"+color.replace("#","")+"."+nombre
-        estilo.configure(variante,background=color)
-        estilo.map(variante,background=[("disabled",color),("!disabled",color)])
-        boton.configure(style=variante)
+        if str(estilo.lookup(variante,'background')) != color:
+            estilo.configure(variante,background=color)
+            estilo.map(variante,background=[("disabled",color),("!disabled",color)])
+        if str(boton.cget('style')) != variante:
+            boton.configure(style=variante)
 
-    root.bind_class("TButton","<Map>",adaptar_fondo,add="+")
+    root._adaptar_boton=adaptar_fondo
+    if not getattr(root,'_adaptador_botones',False):
+        for clase in ('TButton','TCheckbutton','TRadiobutton'):
+            root.bind_class(clase,"<Map>",lambda evento=None:root._adaptar_boton(evento.widget) if evento is not None else None,add="+")
+        root._adaptador_botones=True
+
+
+def aplicar_tema(root, oscuro=False):
+    from .diseno import paleta, actualizar_colores
+    root._modo_oscuro=bool(oscuro)
+    p=paleta(root)
+    estilo=ttk.Style(root)
+    for nombre in ('TFrame','TLabel','TCheckbutton','TRadiobutton','TLabelframe','TLabelframe.Label','TNotebook'):
+        estilo.configure(nombre,background=p['bg'],foreground=p['text'])
+    estilo.configure('Muted.TLabel',foreground=p['muted'])
+    estilo.configure('Small.TLabel',foreground=p['muted'])
+    estilo.configure('Accent.TLabel',foreground=p['accent'])
+    for nombre in ('TEntry','TCombobox','TSpinbox'):
+        estilo.configure(nombre,fieldbackground=p['surface'],background=p['surface'],foreground=p['text'],insertcolor=p['text'],padding=10,bordercolor=p['border'],lightcolor=p['border'],darkcolor=p['border'])
+        estilo.map(nombre,fieldbackground=[('readonly',p['surface'])],foreground=[('readonly',p['text'])],bordercolor=[('focus',p['primary'])])
+    root.option_add('*TCombobox*Listbox.background',p['surface'])
+    root.option_add('*TCombobox*Listbox.foreground',p['text'])
+    root.option_add('*TCombobox*Listbox.selectBackground',p['primary'])
+    root.option_add('*TCombobox*Listbox.selectForeground','#FFFFFF')
+    estilo.configure('Treeview',background=p['surface'],fieldbackground=p['surface'],foreground=p['text'])
+    estilo.configure('Treeview.Heading',background=p['raised'],foreground=p['text'])
+    estilo.map('Treeview',background=[('selected',p['soft'])],foreground=[('selected',p['text'])])
+    estilo.configure('TNotebook.Tab',background=p['raised'],foreground=p['text'])
+    estilo.map('TNotebook.Tab',background=[('selected',p['surface'])],foreground=[('selected',p['accent'])])
+    redondear_controles(root,estilo)
+    actualizar_colores(root)
 
 
 class Pantalla(ttk.Frame):
