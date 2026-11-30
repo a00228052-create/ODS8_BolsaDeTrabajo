@@ -114,7 +114,10 @@ def open_win_list(parent, categoria=None):
         return "break"
     for widget in (p, scroll_perfil, *p.winfo_children()):
         widget.bind("<MouseWheel>", desplazar_perfil)
-    tabla = ListaTarjetas(cuerpo, al_seleccionar=lambda: mostrar_detalles())
+    tabla = ListaTarjetas(cuerpo, al_seleccionar=lambda: mostrar_detalles(),
+        vacio_titulo='No encontramos trabajadores con esa búsqueda.',
+        vacio_texto='Prueba otro oficio o zona. También puedes quitar los filtros para volver a ver el catálogo.',
+        accion_vacia=('Ver todos los oficios',lambda:restablecer()))
     tabla.pack(side="left", fill="both", expand=True)
     vincular_scroll(win, tabla)
     servicios = datos.obtener_servicios()
@@ -288,6 +291,8 @@ def open_win_list(parent, categoria=None):
     from .carga import ActualizacionPendiente
     carga_busqueda = ActualizacionPendiente(win, cargar_lista)
     busqueda.trace_add("write", carga_busqueda.solicitar)
+    entrada.bind('<Return>',lambda evento=None:carga_busqueda.ejecutar())
+    entrada.bind('<Escape>',lambda evento=None:busqueda.set(''))
     win.bind("<<DatosActualizados>>", cargar_lista)
     win.tabla, win.actualizar, win.buscar = tabla, cargar_lista, buscar
     win.seleccionar_categoria, win.ver_favoritos = seleccionar_categoria, ver_favoritos

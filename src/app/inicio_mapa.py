@@ -42,8 +42,8 @@ class InicioMapa(tk.Frame):
         card.pack(fill='x')
         body=card.cuerpo
         Texto(body,'TU SIGUIENTE SERVICIO',9,'accent',negrita=True).pack(anchor='w')
-        Texto(body,'¿Qué resolvemos?',23,negrita=True).pack(anchor='w',pady=(8,6))
-        Texto(body,'Compara primero. Decide con calma.',10,'muted',wraplength=275).pack(anchor='w',pady=(0,20))
+        Texto(body,'¿Qué necesitas hoy?',21,negrita=True,wraplength=265).pack(anchor='w',pady=(8,6))
+        Texto(body,'Busca un oficio y compara las opciones.',10,'muted',wraplength=275).pack(anchor='w',pady=(0,20))
         self._etiqueta(body,'El oficio')
         self.selector=ttk.Combobox(body,textvariable=self.oficio,values=list(self.por_nombre),state='readonly',width=1)
         self.selector.pack(fill='x',pady=(6,14));self.selector.bind('<<ComboboxSelected>>',lambda e:self._ofertas_mapa())
@@ -78,7 +78,7 @@ class InicioMapa(tk.Frame):
         self.derecha=marco(self)
         self.derecha.grid(row=0,column=1,sticky='nsew',padx=(0,12),pady=8)
         cab=marco(self.derecha);cab.pack(fill='x',padx=12,pady=(6,12))
-        Texto(cab,'Explora tu siguiente solución',18,negrita=True).pack(anchor='w')
+        Texto(cab,'Servicios para tu casa',18,negrita=True).pack(anchor='w')
         self.resumen=Texto(cab,'León · mapa de ejemplo',10,'muted');self.resumen.pack(anchor='w',pady=(4,0))
         area=ttk.Frame(self.derecha);area.pack(fill='both',expand=True)
         self.mapa=MapaServicio(area,lambda:self.activa or {},lambda:None,compacto=True)
@@ -104,19 +104,20 @@ class InicioMapa(tk.Frame):
             servicio=self.por_nombre.get(self.oficio.get())
             ofertas=precios.obtener_ofertas(servicio['id'] if servicio else None,horas=self.horas.get(),modalidad=self.cobro.get())
         except (ValueError,datos.sqlite3.Error) as e:
-            self.aviso.configure(text=str(e));return
+            self.aviso.configure(text=str(e));return False
         self.duracion.configure(state='disabled' if self.cobro.get()=='servicio' else 'normal')
         self.aviso.configure(text=f"{sum(o['disponible'] for o in ofertas)} opciones en el catálogo · tarifas de ejemplo")
         self.mapa.mostrar_ejemplos(ofertas)
         self.resumen.configure(text='León · posiciones ilustrativas; revisa la zona en cada perfil')
+        return True
 
     def solicitar_rapido(self):
         servicio=self.por_nombre.get(self.oficio.get())
         if not servicio:
             self.aviso.configure(text='Primero elige un oficio.');return
         try:
-            self._ofertas_mapa()
-            horas=float(self.horas.get())
+            if not self._ofertas_mapa():return
+            horas=float(precios.validar_horas(self.horas.get()))
             if not .5<=horas<=12:raise ValueError('Usa de media hora a doce horas.')
             fecha=date.fromisoformat(self.fecha.get()) if self.modalidad.get()=='Programar' else date.today()
             if fecha<date.today():raise ValueError('Elige una fecha de hoy en adelante.')

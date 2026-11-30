@@ -239,6 +239,10 @@ def actualizar_colores(widget):
                        "#DBEAFE": nueva["soft"]})
     def recorrer(w):
         try:
+            if isinstance(w,(tk.Text,tk.Listbox)):
+                w.configure(background=nueva['surface'],foreground=nueva['text'],
+                            selectbackground=nueva['soft'],selectforeground=nueva['text'])
+                if isinstance(w,tk.Text):w.configure(insertbackground=nueva['text'])
             if getattr(w, '_tema_aplicado', None) == getattr(root, '_modo_oscuro', False):
                 for hijo in w.winfo_children():
                     recorrer(hijo)

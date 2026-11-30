@@ -134,6 +134,7 @@ class Negocio(tk.Frame):
         self.scroll_canvas.bind("<Configure>", lambda e: self.scroll_canvas.itemconfigure(ventana, width=e.width))
         Texto(self.body, "Tu trabajo, tu negocio", 24, negrita=True).pack(anchor="w")
         Texto(self.body, "Compara planes y entiende cada peso. Demostración sin cobros.", 10, "muted").pack(anchor="w", pady=(6, 16))
+        Texto(self.body, "Propuesta comercial pendiente de revisión laboral y fiscal. Si aplica el régimen de plataformas digitales, deben replantearse los cobros al profesional.", 10, "muted", wraplength=760).pack(anchor="w", pady=(0,16))
         segmentos = marco(self.body)
         segmentos.pack(fill="x", pady=(0, 16))
         self.paginas = {k:marco(self.body) for k in ("plan", "ingresos", "simulador")}
@@ -226,7 +227,7 @@ class Negocio(tk.Frame):
         self.variables = {}
         campos = Rejilla(body, minimo=210, maximo=3)
         campos.pack(fill="x")
-        for clave, titulo, inicial in (("labor", "Mano de obra por trabajo", "500"), ("materiales", "Materiales por trabajo", "0"),
+        for clave, titulo, inicial in (("labor", "Mano de obra por trabajo", "800"), ("materiales", "Materiales por trabajo", "0"),
                                        ("cantidad", "Trabajos en 30 días", "20"), ("extra", "Soporte, mapa y reservas / trabajo", "15"),
                                        ("cac", "Adquirir un cliente: presupuesto", "40"), ("repeticiones", "Trabajos esperados por cliente", "4")):
             caja = marco(campos, "surface")
