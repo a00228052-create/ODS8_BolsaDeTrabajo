@@ -58,6 +58,17 @@ class EstudioServiciosTests(unittest.TestCase):
         self.assertIs(self.root.navegador.actual,vista)
         self.assertEqual(vista.mapa.solicitud()['id'],activa)
 
+    def test_inicio_rechaza_horas_fuera_de_intervalo_sin_abrir_catalogo(self):
+        inicio=self.root.inicio.cliente
+        inicio.horas.set('0.75')
+        inicio.solicitar_rapido()
+        self.assertEqual(self.root.navegador.actual.titulo,'Inicio')
+        self.assertFalse(getattr(self.root,'_solicitud_rapida',None))
+        inicio.horas.set('2,5')
+        inicio.solicitar_rapido()
+        self.assertEqual(self.root.navegador.actual.titulo,'Buscar servicio')
+        self.assertEqual(self.root._solicitud_rapida['horas_estimadas'],2.5)
+
     def test_cotizacion_antigua_separa_materiales_sin_perder_porcentaje(self):
         sid=self.solicitud()
         datos.activar_plan_pro('1')
@@ -86,6 +97,16 @@ class EstudioServiciosTests(unittest.TestCase):
             self.root._adaptar_boton(btn)
             self.assertEqual(ttk.Style(self.root).lookup(btn.cget('style'),'background'),paleta(self.root)['bg'])
             panel.destroy()
+
+    def test_textos_del_sistema_son_legibles_en_ambos_temas(self):
+        from src.app.diseno import paleta
+        texto=tk.Text(self.root)
+        lista=tk.Listbox(self.root)
+        for oscuro in (True,False,True):
+            self.root.establecer_tema(oscuro,persistir=False)
+            for control in (texto,lista):
+                self.assertEqual(control.cget('background'),paleta(self.root)['surface'])
+                self.assertEqual(control.cget('foreground'),paleta(self.root)['text'])
 
     def test_mapa_nocturno_sigue_siendo_una_imagen_png_valida(self):
         def chunk(tipo,contenido):

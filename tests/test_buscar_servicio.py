@@ -49,6 +49,13 @@ class BuscarServicioTests(unittest.TestCase):
         self.assertEqual(form.call_args.kwargs["servicio"]["id"],"serv-plomeria")
         self.assertEqual(form.call_args.kwargs["trabajador"]["id"],"2")
 
+    def test_sin_resultados_permite_volver_al_catalogo(self):
+        win=open_win_list(self.root)
+        win.buscar('oficio que no existe en el catálogo')
+        self.assertEqual(win.tabla.get_children(),())
+        boton(win,'Ver todos los oficios').invoke()
+        self.assertEqual(len(win.tabla.get_children()),len(datos.obtener_trabajadores()))
+
     def test_busqueda_y_catalogo_no_editable(self):
         win=open_win_list(self.root)
         entrada=next(w for w in widgets(win,ttk.Entry) if not isinstance(w,ttk.Combobox))
