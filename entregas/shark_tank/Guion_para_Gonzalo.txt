@@ -1,0 +1,52 @@
+Ofivanta. Guion de exposición
+
+Diez diapositivas principales para unos cinco minutos. Las dos últimas son de respaldo para preguntas. Ensaya ajustando el ritmo.
+
+1. Ofivanta
+
+0:00 a 0:25. Soy Gonzalo Martínez Zermeño y presento Ofivanta, nuestro proyecto para comparar y contratar servicios para el hogar. Hoy mostramos un prototipo escolar y una propuesta de negocio. No presentamos clientes, ventas o ingresos comerciales obtenidos.
+
+2. Encontrar ayuda en casa sigue siendo difícil
+
+0:25 a 0:50. Piensa en una fuga: consigues varios números, repites el problema y no siempre sabes qué incluye el precio. Nuestra hipótesis es que comparar perfiles, alcance y cotizaciones en un mismo lugar puede reducir esa incertidumbre. La validaremos con entrevistas y solicitudes de prueba.
+
+3. La app en funcionamiento
+
+0:50 a 1:20. En la demo elegimos un oficio, comparamos profesionales y explicamos el trabajo. El cliente revisa la cotización antes de confirmar. Después consulta los avances. Los perfiles, las opiniones de ejemplo y los recorridos son ficticios. Pagos reales, identidad verificada y GPS remoto siguen pendientes.
+
+4. El primer mercado será una zona de León
+
+1:20 a 1:45. Proponemos empezar en una zona de León, Guanajuato, con limpieza y plomería básica. Buscaremos diez profesionales para una validación supervisada. Las metas son hipótesis, no tracción. Los trabajos regulados y de riesgo quedan fuera hasta revisar permisos y operación.
+
+5. Cómo proponemos generar ingresos
+
+1:45 a 2:15. El prototipo compara Básico de quince por ciento sobre mano de obra y Pro de diez por ciento más doscientos noventa y nueve pesos por treinta días. Materiales separados quedan fuera de la comisión. Este esquema depende de la revisión laboral. Si aplica el régimen de plataformas, hay que replantear los cobros. Fuente: https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf artículos 291-A a 291-U, especialmente 291-S. Consulta 30/11/2026.
+
+6. La comisión no equivale a utilidad
+
+2:15 a 2:50. Este escenario compara veinte trabajos de ochocientos pesos de mano de obra y cero materiales, para un profesional en un periodo. Incluye procesamiento de la cuota Pro y cuatro dispersiones. Los costos operativos y de adquisición son supuestos. La contribución todavía debe pagar gastos fijos, ISR y obligaciones adicionales. Fuentes: https://stripe.com/mx/pricing y https://stripe.com/mx/connect/pricing. Tarifas consultadas 30/11/2026. Supuesto IVA16% incluido en ingresos de plataforma, con acreditamiento válido de gastos. No es liquidación fiscal.
+
+7. Una propuesta útil para ambas partes
+
+2:50 a 3:15. Queremos que cliente y profesional conserven la app porque organiza el alcance, los cambios y el historial. Para captar usuarios probaríamos alianzas vecinales y recomendaciones después de un servicio. No prometemos verificación, seguro o soporte permanente hasta tener procesos y recursos que lo respalden.
+
+8. La protección requiere operación, no una exención
+
+3:15 a 3:50. Ningún texto nos libera de toda responsabilidad. Hay que identificar al operador, respetar derechos del consumidor, resolver privacidad, clasificación laboral y permisos. Los contratos y seguros deben corresponder a lo que realmente ofrecemos. No anunciamos cumplimiento completo. Fuentes: https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf artículos 1,76Bis,90; https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf; https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf 291-A a 291-U; https://platiica.economia.gob.mx/normalizacion/nom-174-scfi-2007/. Consulta 30/11/2026.
+
+9. Un piloto de 90 días con decisiones claras
+
+3:50 a 4:25. Primero revisamos el modelo legal y cotizamos pagos, atención y seguros. Después incorporaríamos profesionales y cerraríamos una prueba supervisada. Mediremos respuesta, finalización, repetición y contribución real. El equipo mantiene sus ventanas asignadas. No iniciaremos cobros si los requisitos del modelo siguen sin resolverse. Equipo: Laira Fernanda Barroso Villa; Irma Gloria Núñez Romo; Gonzalo Martínez Zermeño; Leonardo Alfaro García; Jorge Fernando Villalobos García; Luis Ernesto Guerrero García.
+
+10. Propuesta escolar de inversión
+
+4:25 a 5:00. Para el ejercicio proponemos cien mil pesos a cambio del diez por ciento. Implica una valoración posterior de un millón y previa de novecientos mil pesos. No es una valoración validada ni una oferta real. El presupuesto requiere cotizaciones. Buscamos financiar el piloto y comprobar si los clientes repiten y la contribución sigue positiva después de los costos completos.
+
+11. Respaldo: sensibilidad del modelo
+
+Usar solo si preguntan por margen o Pro. Con veinte trabajos, el simulador muestra contribución por trabajo de13.44/4.03 con mano de obra500 y40.80/18.42 con800 para Básico/Pro. Son escenarios condicionados. Los materiales pueden volver negativo el margen si pasan por la pasarela sin cubrir ese costo. La cuota Pro iguala la diferencia de cinco puntos con5980 de mano de obra por periodo. Fuente de pagos: https://stripe.com/mx/pricing y https://stripe.com/mx/connect/pricing. Cálculos: src/app/negocio.py y src/core/datos.py.
+
+12. Respaldo: requisitos antes de operar
+
+Consumidor: LFPC1,76Bis y90. Servicios: NOM174 verificar ámbito y registro contractual. Datos: LFPDPPP aviso, ARCO, seguridad y conservación. Trabajo: LFT291-A a291-U, especial291-S y prohibición de ciertos cobros laborales. Fiscal: revisar RFC, facturación y retenciones con contador, sin tasa universal. Local: permisos por oficio y municipio. Marca y propiedad intelectual requieren búsqueda de antecedentes y licencias. Seguro necesita póliza real. Fuentes consultadas30/11/2026: https://stripe.com/mx/pricing ; https://stripe.com/mx/connect/pricing ; https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf ; https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf ; https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf ; https://platiica.economia.gob.mx/normalizacion/nom-174-scfi-2007/
+

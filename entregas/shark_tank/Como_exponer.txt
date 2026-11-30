@@ -1,0 +1,15 @@
+Ofivanta. Preparación para exponer
+
+Abre el PowerPoint y usa las diez primeras diapositivas para una exposición de unos cinco minutos. Las dos últimas responden preguntas. Las notas y Guion_para_Gonzalo.txt te ayudan a ensayar.
+
+Para mostrar la app, descomprime App_Ofivanta.zip. Debe aparecer una carpeta llamada Ofivanta junto a demo_presentacion.py. Con Python y tkinter instalados, ejecuta python demo_presentacion.py. Si ya estás dentro del repositorio, puedes ejecutar el archivo desde entregas/shark_tank.
+
+La demostración abre datos ficticios temporales, sin leer tus cuentas o solicitudes personales. Al cerrar se eliminan los datos temporales. El perfil de cliente y la aceptación de condiciones pertenecen a una simulación, no a una contratación real. No escribas información privada.
+
+Recorrido sugerido: Inicio para explicar oficio y dirección; Buscar servicio para comparar perfiles y precios; formulario para mostrar qué debe describir el cliente; Mis solicitudes para abrir la cotización ficticia; Seguimiento para mostrar sus etapas. En Seguimiento, activa expresamente Probar como prestador de ejemplo y usa Avanzar demostración. Un recorrido animado no representa un profesional conectado.
+
+Si falla Internet, el mapa puede no cargar, pero la solicitud, el catálogo y el seguimiento local siguen disponibles. La presentación incluye una captura real como respaldo. No solicites GPS real durante la exposición.
+
+En Planes e ingresos abre Simulador: compara $500 y $800 con 20 trabajos y cero materiales. Explica que los gastos fijos y obligaciones pendientes aún deben cubrirse. El plan comercial requiere revisión laboral, no solo escoger una comisión.
+
+Cierra con el ejemplo escolar de $100,000 por 10%. Explica su presupuesto y las condiciones para autorizar un piloto real. No presentes solicitudes ficticias como clientes o ventas obtenidas.
