@@ -10,6 +10,17 @@ Para preparar la exposición, usa [la propuesta para presentar](14_propuesta_par
 
 Para los temas legales, empieza por [el plan legal y las responsabilidades](15_plan_legal_y_responsabilidades.md). Los documentos [08](08_proteccion_y_requisitos_mexico.md) y [11](11_revision_legal_operacion.md) explican el alcance de esa revisión y qué sigue pendiente. Se conservan los enlaces a las fuentes oficiales.
 
-Los documentos 04, 05 y 07 corresponden a entregas anteriores. Sus fechas, cifras y capturas muestran cómo fue cambiando el proyecto. No describen todas las funciones actuales. La asignación de ventanas señala responsabilidades del equipo, no un registro de autoría individual.
+Las ventanas de cada integrante
+
+- [Laira: Bienvenida](05_adaptacion_ventana_laira.md), win_home.py.
+- [Irma: Formulario](05_adaptacion_ventana_irma.md), win_form.py.
+- [Gonzalo: Lista](05_adaptacion_ventana_gonzalo.md), win_list.py.
+- [Leonardo: Tabla](05_adaptacion_ventana_leonardo.md), win_table.py.
+- [Jorge: Canvas](05_adaptacion_ventana_jorge.md), win_canvas.py.
+- [Luis: Menú principal e integración](05_adaptacion_ventana_luis.md), main.py.
+
+Cada documento explica su ventana de la base, el diseño propuesto y los cambios para adaptarla a Ofivanta. El de Gonzalo conserva la entrega del 17 de noviembre; los otros documentos se prepararon con la revisión del 30 de noviembre. Las capturas de versiones anteriores están identificadas como referencia.
+
+Los documentos 04, 05 de Gonzalo y 07 corresponden a entregas anteriores. Sus fechas, cifras y capturas muestran cómo fue cambiando el proyecto. No describen todas las funciones actuales. La asignación de ventanas señala responsabilidades del equipo, no un registro de autoría individual.
 
 La presentación y el guion están en [entregas/shark_tank](../entregas/shark_tank). La carpeta capturas conserva imágenes de distintas versiones; por eso algunas pantallas se ven diferentes de la app actual.
