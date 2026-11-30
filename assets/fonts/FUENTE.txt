@@ -1,0 +1,2 @@
+Inter, de Rasmus Andersson. https://github.com/rsms/inter
+Fuente variable OFL desde https://github.com/google/fonts/tree/main/ofl/inter . Se carga solo para el proceso de la app.
