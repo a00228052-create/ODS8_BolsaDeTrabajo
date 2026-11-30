@@ -7,11 +7,13 @@ from math import isfinite
 from pathlib import Path
 from uuid import uuid4
 import os
+import json
 import re
 import sqlite3
 import unicodedata
 
 from .catalogo import SERVICIOS, TRABAJADORES
+from . import politicas
 
 DB_path = Path(os.environ.get("OFIVANTA_DB_PATH", Path(__file__).resolve().parents[2] / "data" / "ofivanta.sqlite3"))
 ESTADOS = {
@@ -21,9 +23,9 @@ ESTADOS = {
 }
 ORDEN_ESTADOS = list(ESTADOS)[:-1]
 # Propuesta para el prototipo. No se procesa ningún cobro.
-COMISION_PORCENTAJE = 10
-COMISION_PRO_PORCENTAJE = 7
-PRECIO_PRO_CENTAVOS = 14900
+COMISION_PORCENTAJE = 15
+COMISION_PRO_PORCENTAJE = 10
+PRECIO_PRO_CENTAVOS = 29900
 HORARIOS = ("Por acordar", "Mañana (8 a 12)", "Tarde (12 a 18)", "Después de las 18")
 URGENCIAS = ("Normal", "Lo antes posible")
 
@@ -95,6 +97,11 @@ def inicializar_base(db_path=None):
                 precio_centavos INTEGER NOT NULL, activa INTEGER NOT NULL DEFAULT 1);
             CREATE INDEX IF NOT EXISTS idx_solicitudes_fecha ON solicitudes(creada_en);
             CREATE INDEX IF NOT EXISTS idx_cotizaciones_solicitud ON cotizaciones(solicitud_id);
+            CREATE TABLE IF NOT EXISTS documentos_legales (
+                huella TEXT PRIMARY KEY, version TEXT NOT NULL, contenido TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS aceptaciones (
+                solicitud_id TEXT PRIMARY KEY REFERENCES solicitudes(id), version TEXT NOT NULL,
+                huella TEXT NOT NULL, fecha TEXT NOT NULL);
         """)
         columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(trabajadores)")}
         if "zona" not in columnas:
@@ -105,9 +112,19 @@ def inicializar_base(db_path=None):
         for campo, valor in (("horario", "Por acordar"), ("urgencia", "Normal")):
             if campo not in columnas_solicitud:
                 con.execute(f"ALTER TABLE solicitudes ADD COLUMN {campo} TEXT NOT NULL DEFAULT '{valor}'")
+        if "estimacion_json" not in columnas_solicitud:
+            con.execute("ALTER TABLE solicitudes ADD COLUMN estimacion_json TEXT")
         columnas_cotizacion = {f["name"] for f in con.execute("PRAGMA table_info(cotizaciones)")}
         if "comision_porcentaje" not in columnas_cotizacion:
+            # Las propuestas antiguas conservan el porcentaje de aquella versión.
             con.execute("ALTER TABLE cotizaciones ADD COLUMN comision_porcentaje INTEGER NOT NULL DEFAULT 10")
+        if "materiales" not in columnas_cotizacion:
+            con.execute("ALTER TABLE cotizaciones ADD COLUMN materiales REAL NOT NULL DEFAULT 0")
+        if "mano_obra" not in columnas_cotizacion:
+            con.execute("ALTER TABLE cotizaciones ADD COLUMN mano_obra REAL")
+        columnas_plan = {f["name"] for f in con.execute("PRAGMA table_info(suscripciones_demo)")}
+        if "comision_porcentaje" not in columnas_plan:
+            con.execute("ALTER TABLE suscripciones_demo ADD COLUMN comision_porcentaje INTEGER NOT NULL DEFAULT 7")
         con.executemany("INSERT OR IGNORE INTO servicios VALUES (?, ?, ?)", SERVICIOS)
         for identificador, nombre, descripcion, zona, disponible, oficio in TRABAJADORES:
             con.execute("""INSERT OR IGNORE INTO trabajadores
@@ -174,7 +191,8 @@ def validar_campos(cliente, contacto, domicilio, descripcion, fecha):
 
 def guardar_solicitud(cliente=None, contacto=None, domicilio=None, descripcion=None,
                       servicio_id=None, trabajador_id=None, fecha=None, db_path=None,
-                      horario="Por acordar", urgencia="Normal"):
+                      horario="Por acordar", urgencia="Normal", acepta_politicas=False,
+                      modalidad_cobro=None, horas_estimadas=None):
     """Acepta un diccionario del formulario o los parámetros por separado."""
     if isinstance(cliente, dict):
         datos = cliente
@@ -186,13 +204,24 @@ def guardar_solicitud(cliente=None, contacto=None, domicilio=None, descripcion=N
         fecha = datos.get("fecha_deseada") or datos.get("fecha")
         horario = datos.get("horario", horario)
         urgencia = datos.get("urgencia", urgencia)
+        acepta_politicas = datos.get("acepta_politicas", acepta_politicas)
+        modalidad_cobro = datos.get("modalidad_cobro", modalidad_cobro)
+        horas_estimadas = datos.get("horas_estimadas", horas_estimadas)
     fecha = date.today().isoformat() if fecha is None else str(fecha).strip()
     validar_campos(cliente, contacto, domicilio, descripcion, fecha)
+    if acepta_politicas is not True:
+        raise ValueError("Lee las condiciones y el aviso de privacidad antes de enviar la solicitud.")
     if horario not in HORARIOS or urgencia not in URGENCIAS:
         raise ValueError("Elige un horario y una prioridad de las opciones disponibles.")
     if servicio_id is None or trabajador_id is None:
         raise ValueError("Selecciona un servicio y un trabajador en el catálogo.")
     inicializar_base(db_path)
+    estimacion = None
+    if modalidad_cobro is not None or horas_estimadas is not None:
+        from . import precios
+        estimacion = precios.preparar_snapshot(str(trabajador_id), str(servicio_id),
+            horas=2 if horas_estimadas is None else horas_estimadas,
+            modalidad="hora" if modalidad_cobro is None else modalidad_cobro, db_path=db_path)
     identificador = str(uuid4())
     with conexion(db_path) as con:
         trabajador = con.execute("""SELECT t.activo,t.disponible FROM trabajadores t
@@ -203,19 +232,25 @@ def guardar_solicitud(cliente=None, contacto=None, domicilio=None, descripcion=N
         if not trabajador["activo"] or not trabajador["disponible"]:
             raise ValueError("Este trabajador ya no está disponible. Elige otro.")
         con.execute("""INSERT INTO solicitudes
-            (id,cliente,contacto,domicilio,descripcion,fecha,servicio_id,trabajador_id,estado,creada_en,horario,urgencia)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (id,cliente,contacto,domicilio,descripcion,fecha,servicio_id,trabajador_id,estado,creada_en,horario,urgencia,estimacion_json)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (identificador, cliente.strip(), contacto.strip(), domicilio.strip(), descripcion.strip(),
-             fecha, str(servicio_id), str(trabajador_id), "pendiente", ahora(), horario, urgencia))
+             fecha, str(servicio_id), str(trabajador_id), "pendiente", ahora(), horario, urgencia,
+             json.dumps(estimacion, ensure_ascii=False) if estimacion else None))
         con.execute("INSERT INTO movimientos(solicitud_id,estado,detalle,fecha) VALUES (?,?,?,?)",
             (identificador, "pendiente", "Solicitud creada. En espera de cotización.", ahora()))
+        huella=politicas.huella()
+        contenido='\n\n'.join(titulo+'\n'+texto for titulo,texto in politicas.DOCUMENTOS.values())
+        con.execute('INSERT OR IGNORE INTO documentos_legales VALUES (?,?,?)',(huella,politicas.VERSION,contenido))
+        con.execute('INSERT INTO aceptaciones VALUES (?,?,?,?)',(identificador,politicas.VERSION,huella,ahora()))
     return identificador
 
 
 def obtener_solicitudes(db_path=None):
     inicializar_base(db_path)
     with conexion(db_path) as con:
-        return [dict(f, numero=f["id"][:8].upper(), estado_texto=ESTADOS[f["estado"]]) for f in con.execute("""
+        return [dict(f, numero=f["id"][:8].upper(), estado_texto=ESTADOS[f["estado"]],
+                     estimacion=_leer_estimacion(f["estimacion_json"])) for f in con.execute("""
             SELECT so.*,s.nombre AS servicio,t.nombre AS trabajador,t.zona,
             (SELECT importe FROM cotizaciones WHERE solicitud_id=so.id AND estado='aceptada') AS importe
             FROM solicitudes so
@@ -231,17 +266,29 @@ def obtener_solicitud(solicitud_id, db_path=None):
             JOIN trabajadores t ON t.id=so.trabajador_id WHERE so.id=?""", (solicitud_id,)).fetchone()
         if fila is None:
             return None
-        datos = dict(fila, numero=fila["id"][:8].upper(), estado_texto=ESTADOS[fila["estado"]])
+        datos = dict(fila, numero=fila["id"][:8].upper(), estado_texto=ESTADOS[fila["estado"]],
+                     estimacion=_leer_estimacion(fila["estimacion_json"]))
         datos["cotizaciones"] = [dict(f, materiales_incluidos=bool(f["materiales_incluidos"]),
-                                      desglose=desglosar_importe(f["importe"], f["comision_porcentaje"]))
+                                      desglose=desglosar_importe(f["importe"], f["comision_porcentaje"], materiales=f["materiales"]))
             for f in con.execute("SELECT * FROM cotizaciones WHERE solicitud_id=? ORDER BY creada_en DESC", (solicitud_id,))]
         datos["movimientos"] = [dict(f) for f in con.execute(
             "SELECT * FROM movimientos WHERE solicitud_id=? ORDER BY id", (solicitud_id,))]
     return datos
 
 
-def registrar_cotizacion(solicitud_id, importe, materiales_incluidos, condiciones, db_path=None):
+def _leer_estimacion(valor):
     try:
+        resultado = json.loads(valor) if valor else None
+        return resultado if isinstance(resultado, dict) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def registrar_cotizacion(solicitud_id, importe, materiales_incluidos, condiciones, db_path=None,
+                         *, materiales=0, mano_obra=None):
+    try:
+        if isinstance(importe, bool):
+            raise ValueError
         importe = float(importe)
     except (TypeError, ValueError):
         raise ValueError("Escribe un importe válido.") from None
@@ -251,6 +298,15 @@ def registrar_cotizacion(solicitud_id, importe, materiales_incluidos, condicione
         raise ValueError("Indica si incluye materiales.")
     if not isinstance(condiciones, str) or not condiciones.strip() or len(condiciones) > 2000:
         raise ValueError("Escribe las condiciones de la cotización (hasta 2000 caracteres).")
+    total_centavos = _dinero_centavos(importe)
+    materiales_centavos = _dinero_centavos(materiales)
+    if materiales_centavos > total_centavos:
+        raise ValueError("Los materiales no pueden superar el importe total.")
+    if materiales_centavos and not materiales_incluidos:
+        raise ValueError("Si desglosas materiales dentro del total, indica que están incluidos.")
+    mano_obra_centavos = total_centavos-materiales_centavos if mano_obra is None else _dinero_centavos(mano_obra)
+    if mano_obra_centavos+materiales_centavos != total_centavos:
+        raise ValueError("Mano de obra y materiales deben sumar el importe total.")
     inicializar_base(db_path)
     identificador = str(uuid4())
     with conexion(db_path) as con:
@@ -258,13 +314,14 @@ def registrar_cotizacion(solicitud_id, importe, materiales_incluidos, condicione
         fila = con.execute("SELECT estado,trabajador_id FROM solicitudes WHERE id=?", (solicitud_id,)).fetchone()
         if fila is None or fila["estado"] not in ("pendiente", "cotizada"):
             raise ValueError("Esta solicitud ya no acepta cotizaciones.")
-        pro = con.execute("""SELECT 1 FROM suscripciones_demo WHERE trabajador_id=? AND activa=1 AND vence>?""",
+        pro = con.execute("""SELECT comision_porcentaje FROM suscripciones_demo
+            WHERE trabajador_id=? AND activa=1 AND vence>? ORDER BY inicio DESC,id DESC LIMIT 1""",
                           (fila["trabajador_id"],date.today().isoformat())).fetchone()
-        porcentaje = COMISION_PRO_PORCENTAJE if pro else COMISION_PORCENTAJE
+        porcentaje = pro["comision_porcentaje"] if pro else COMISION_PORCENTAJE
         con.execute("""INSERT INTO cotizaciones(id,solicitud_id,importe,materiales_incluidos,
-            condiciones,estado,creada_en,comision_porcentaje) VALUES (?,?,?,?,?,'pendiente',?,?)""",
+            condiciones,estado,creada_en,comision_porcentaje,materiales,mano_obra) VALUES (?,?,?,?,?,'pendiente',?,?,?,?)""",
             (identificador, solicitud_id, desglosar_importe(importe)["total"], int(materiales_incluidos),
-             condiciones.strip(), ahora(), porcentaje))
+             condiciones.strip(), ahora(), porcentaje, materiales_centavos/100, mano_obra_centavos/100))
         con.execute("UPDATE solicitudes SET estado='cotizada' WHERE id=?", (solicitud_id,))
         con.execute("INSERT INTO movimientos(solicitud_id,estado,detalle,fecha) VALUES (?,?,?,?)",
             (solicitud_id, "cotizada", f"Cotización de ejemplo recibida por ${importe:,.2f}.", ahora()))
@@ -327,18 +384,28 @@ def alternar_favorito(trabajador_id, db_path=None):
     return not bool(existe)
 
 
-def desglosar_importe(importe, porcentaje=COMISION_PORCENTAJE):
-    """Calcula en centavos para que el total coincida con sus dos partes."""
+def _dinero_centavos(importe):
+    if isinstance(importe, bool):
+        raise ValueError("Escribe un importe válido.")
     try:
         monto = Decimal(str(importe))
     except (InvalidOperation, TypeError, ValueError):
         raise ValueError("Escribe un importe válido.") from None
     if not monto.is_finite() or monto < 0 or monto > 1000000:
         raise ValueError("El importe debe estar entre $0 y $1,000,000.")
+    return int((monto * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def desglosar_importe(importe, porcentaje=None, *, materiales=0):
+    """La comisión recae en mano de obra. El neto incluye el reembolso de materiales."""
+    porcentaje = COMISION_PORCENTAJE if porcentaje is None else porcentaje
     if type(porcentaje) is not int or not 0 <= porcentaje <= 100:
         raise ValueError("El porcentaje debe ser un entero entre 0 y 100.")
-    total = int((monto * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    comision = int((Decimal(total) * porcentaje / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    total = _dinero_centavos(importe)
+    materiales_centavos = _dinero_centavos(materiales)
+    if materiales_centavos > total:
+        raise ValueError("Los materiales no pueden superar el importe total.")
+    comision = int((Decimal(total-materiales_centavos) * porcentaje / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     return {"total": total / 100, "comision": comision / 100,
             "neto": (total - comision) / 100, "porcentaje": porcentaje}
 
@@ -354,7 +421,8 @@ def obtener_plan(trabajador_id, db_path=None):
             (str(trabajador_id), date.today().isoformat())).fetchone()
     return {"plan": "pro" if fila else "basico", "nombre": trabajador["nombre"],
             "vence": fila["vence"] if fila else None,
-            "precio": fila["precio_centavos"] / 100 if fila else 0}
+            "precio": fila["precio_centavos"] / 100 if fila else 0,
+            "porcentaje": fila["comision_porcentaje"] if fila else COMISION_PORCENTAJE}
 
 
 def activar_plan_pro(trabajador_id, db_path=None):
@@ -372,8 +440,9 @@ def activar_plan_pro(trabajador_id, db_path=None):
             return periodo["id"]
         identificador = str(uuid4())
         vence = (date.today() + timedelta(days=30)).isoformat()
-        con.execute("INSERT INTO suscripciones_demo VALUES (?,?,?,?,?,1)",
-                    (identificador, str(trabajador_id), hoy, vence, PRECIO_PRO_CENTAVOS))
+        con.execute("""INSERT INTO suscripciones_demo
+            (id,trabajador_id,inicio,vence,precio_centavos,activa,comision_porcentaje) VALUES (?,?,?,?,?,1,?)""",
+                    (identificador, str(trabajador_id), hoy, vence, PRECIO_PRO_CENTAVOS, COMISION_PRO_PORCENTAJE))
     return identificador
 
 
@@ -397,26 +466,28 @@ def resumen_negocio(trabajador_id=None, db_path=None):
     filtro = " AND so.trabajador_id=?" if trabajador_id is not None else ""
     parametros = (str(trabajador_id),) if trabajador_id is not None else ()
     with conexion(db_path) as con:
-        terminadas = con.execute("""SELECT c.importe,c.comision_porcentaje FROM cotizaciones c
+        terminadas = con.execute("""SELECT c.importe,c.comision_porcentaje,c.materiales FROM cotizaciones c
             JOIN solicitudes so ON so.id=c.solicitud_id
             WHERE c.estado='aceptada' AND so.estado='completada'""" + filtro, parametros).fetchall()
         filtro_plan = " WHERE trabajador_id=?" if trabajador_id is not None else ""
         periodos = con.execute("SELECT precio_centavos,activa,vence FROM suscripciones_demo" + filtro_plan,
                               parametros).fetchall()
-    total = comision = neto = 0
+    total = comision = neto = materiales = 0
     for fila in terminadas:
-        desglose = desglosar_importe(fila["importe"], fila["comision_porcentaje"])
+        desglose = desglosar_importe(fila["importe"], fila["comision_porcentaje"], materiales=fila["materiales"])
         total += round(desglose["total"] * 100)
         comision += round(desglose["comision"] * 100)
         neto += round(desglose["neto"] * 100)
+        materiales += _dinero_centavos(fila["materiales"])
     suscripciones = sum(p["precio_centavos"] for p in periodos)
     return {"servicios_finalizados": len(terminadas), "total_servicios": total / 100,
             "comisiones": comision / 100, "neto_trabajadores": neto / 100,
+            "mano_obra_finalizada": (total-materiales)/100, "materiales_reembolsados": materiales/100,
             "suscripciones": suscripciones / 100, "total_ofivanta": (comision + suscripciones) / 100,
             "planes_activos": sum(bool(p["activa"] and p["vence"] > date.today().isoformat()) for p in periodos)}
 
 
-def comparar_planes(importe, cantidad):
+def comparar_planes(importe, cantidad, materiales=0):
     """Proyección sencilla de 30 días; no crea cobros ni registros."""
     if isinstance(cantidad,bool):
         raise ValueError("Escribe una cantidad entera de trabajos entre 0 y 10000.")
@@ -426,12 +497,18 @@ def comparar_planes(importe, cantidad):
         raise ValueError("Escribe una cantidad entera de trabajos entre 0 y 10000.") from None
     if not 0<=cantidad_entera<=10000:
         raise ValueError("Escribe una cantidad entera de trabajos entre 0 y 10000.")
-    basico=desglosar_importe(importe,COMISION_PORCENTAJE)
-    pro=desglosar_importe(importe,COMISION_PRO_PORCENTAJE)
+    basico=desglosar_importe(importe,COMISION_PORCENTAJE,materiales=materiales)
+    pro=desglosar_importe(importe,COMISION_PRO_PORCENTAJE,materiales=materiales)
     volumen=round(basico['total']*100)*cantidad_entera
     comision_basica=round(basico['comision']*100)*cantidad_entera
     comision_pro=round(pro['comision']*100)*cantidad_entera
+    diferencia_tasa = COMISION_PORCENTAJE-COMISION_PRO_PORCENTAJE
+    umbral = (Decimal(PRECIO_PRO_CENTAVOS)/Decimal(diferencia_tasa)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if diferencia_tasa>0 else None
     return {"cantidad":cantidad_entera,"volumen":volumen/100,
+        "mano_obra":(_dinero_centavos(importe)-_dinero_centavos(materiales))*cantidad_entera/100,
+        "materiales":_dinero_centavos(materiales)*cantidad_entera/100,
+        "punto_equilibrio_mano_obra":float(umbral) if umbral is not None else None,
+        "porcentaje_basico":COMISION_PORCENTAJE,"porcentaje_pro":COMISION_PRO_PORCENTAJE,
         "comision_basica":comision_basica/100,"comision_pro":comision_pro/100,
         "cuota_pro":PRECIO_PRO_CENTAVOS/100,
         "neto_basico":(volumen-comision_basica)/100,
