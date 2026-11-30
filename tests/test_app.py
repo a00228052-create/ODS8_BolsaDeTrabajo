@@ -35,7 +35,7 @@ class AppTests(unittest.TestCase):
         self.root.update_idletasks();self.root.destroy();self.parche.stop();self.carpeta.cleanup()
 
     def crear(self):
-        return datos.guardar_solicitud("Cliente prueba","4771234567","Lugar de ejemplo","Fuga de agua", "serv-plomeria","1")
+        return datos.guardar_solicitud("Cliente prueba","4771234567","Lugar de ejemplo","Fuga de agua", "serv-plomeria","1",acepta_politicas=True)
 
     def formulario(self,callback=None):
         servicio=next(s for s in datos.obtener_servicios() if s["id"]=="serv-plomeria")
@@ -45,6 +45,7 @@ class AppTests(unittest.TestCase):
     def llenar(self,form):
         form.nombre.set("Cliente prueba");form.contacto.set("4771234567");form.domicilio.set("Lugar de ejemplo")
         form.descripcion.insert("1.0","Reparar fuga de agua")
+        form.acepta_politicas.set(True);form.mayor_edad.set(True)
 
     def test_formulario_guarda_y_conserva_la_seleccion(self):
         form=self.formulario();self.llenar(form)
@@ -89,7 +90,7 @@ class AppTests(unittest.TestCase):
     def test_detalles_aceptan_cotizacion_real(self):
         sid=self.crear();qid=datos.registrar_cotizacion(sid,500,True,"Incluye reparación menor")
         win=abrir_detalles(self.root,sid)
-        cot=widgets(win,ttk.Treeview)[0];cot.selection_set(qid);self.root.update()
+        cot=win.cotizaciones;cot.selection_set(qid);self.root.update()
         with patch("src.app.win_table.messagebox.askyesno",return_value=True):boton(win,"Aceptar cotización").invoke()
         self.assertEqual(datos.obtener_solicitud(sid)["estado"],"cotizacion_aceptada")
 
@@ -126,7 +127,7 @@ class AppTests(unittest.TestCase):
     def test_menu_abre_ventanas_sin_duplicarlas(self):
         from src.app.main import main
         with patch("src.app.main.tk.Tk",return_value=self.root),patch.object(self.root,"mainloop"):
-            main()
+            main(requerir_sesion=False)
         for texto in ["Buscar servicio","Mis solicitudes","Seguimiento"]:
             boton(self.root,texto).invoke();boton(self.root,texto).invoke()
         ventanas=[w for w in self.root.winfo_children() if isinstance(w,tk.Toplevel)]

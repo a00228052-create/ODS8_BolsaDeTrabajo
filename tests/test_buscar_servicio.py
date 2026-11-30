@@ -30,11 +30,11 @@ class BuscarServicioTests(unittest.TestCase):
 
     def test_filtra_por_oficio_y_disponibilidad(self):
         win=open_win_list(self.root,"plomeria")
-        self.assertEqual(len(win.tabla.get_children()),2)
+        self.assertEqual(set(win.tabla.get_children()),{f"{t['id']}|{t['servicio_id']}" for t in datos.obtener_trabajadores('serv-plomeria')})
         win.seleccionar_categoria("serv-electricidad")
-        self.assertEqual(len(win.tabla.get_children()),2)
+        self.assertEqual(set(win.tabla.get_children()),{f"{t['id']}|{t['servicio_id']}" for t in datos.obtener_trabajadores('serv-electricidad')})
         widgets(win,ttk.Checkbutton)[0].invoke()
-        self.assertEqual(win.tabla.get_children(),("3|serv-electricidad",))
+        self.assertEqual(set(win.tabla.get_children()),{f"{t['id']}|{t['servicio_id']}" for t in datos.obtener_trabajadores('serv-electricidad') if t['disponible']})
 
     def test_aviso_sin_seleccion_y_no_disponible(self):
         win=open_win_list(self.root)
@@ -53,7 +53,10 @@ class BuscarServicioTests(unittest.TestCase):
         win=open_win_list(self.root)
         entrada=next(w for w in widgets(win,ttk.Entry) if not isinstance(w,ttk.Combobox))
         entrada.insert(0,"carpinteria")
-        self.assertEqual(win.tabla.get_children(),("8|serv-carpinteria",))
+        terminado=tk.BooleanVar(value=False)
+        self.root.after(250,lambda:terminado.set(True))
+        self.root.wait_variable(terminado)
+        self.assertEqual(set(win.tabla.get_children()),{f"{t['id']}|{t['servicio_id']}" for t in datos.obtener_trabajadores('serv-carpinteria')})
         nombres=[b.cget("text") for b in widgets(win,ttk.Button)]
         self.assertFalse(set(nombres)&{"Agregar","Eliminar seleccionado","Limpiar"})
 

@@ -1,6 +1,7 @@
 import tempfile
 import tkinter as tk
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from tkinter import ttk
 from unittest.mock import patch
@@ -35,7 +36,7 @@ class NavegacionTests(unittest.TestCase):
         self.errores = []
         self.root.report_callback_exception = lambda tipo, error, traza: self.errores.append(str(error))
         with patch('src.app.main.tk.Tk', return_value=self.root), patch.object(self.root, 'mainloop'):
-            main()
+            main(requerir_sesion=False)
         self.nav = self.root.navegador
 
     def tearDown(self):
@@ -47,7 +48,7 @@ class NavegacionTests(unittest.TestCase):
 
     def crear_solicitud(self):
         return datos.guardar_solicitud('Persona prueba', 'demo@example.test', 'Lugar de ejemplo',
-                                      'Revisión de una fuga', 'serv-plomeria', '1')
+                                      'Revisión de una fuga', 'serv-plomeria', '1',acepta_politicas=True)
 
     def formulario(self, trabajador='1'):
         servicio = next(s for s in datos.obtener_servicios() if s['id'] == 'serv-plomeria')
@@ -69,7 +70,7 @@ class NavegacionTests(unittest.TestCase):
         self.root.botones_menu['Mis solicitudes'].invoke()
         boton(self.root, 'Volver').invoke()
         self.assertIs(self.nav.actual, catalogo)
-        self.assertEqual(len(catalogo.tabla.get_children()), 2)
+        self.assertEqual(len(catalogo.tabla.get_children()), len(datos.obtener_trabajadores('serv-plomeria')))
         self.root.botones_menu['Buscar servicio'].invoke()
         self.assertIs(self.nav.actual, catalogo)
 
@@ -83,6 +84,35 @@ class NavegacionTests(unittest.TestCase):
         self.assertIs(misma, form)
         self.assertEqual(misma.nombre.get(), 'Mi borrador')
         self.assertEqual(datos.obtener_solicitudes(), [])
+
+    def test_solicitud_rapida_pasa_direccion_y_fecha_al_formulario_nuevo(self):
+        inicio=self.root.inicio.cliente
+        inicio.oficio.set('Plomería')
+        inicio.direccion.set('Casa ficticia para una prueba')
+        inicio.modalidad.set('Programar')
+        manana=(date.today()+timedelta(days=1)).isoformat()
+        inicio.fecha.set(manana)
+        inicio.horario.set('Tarde (12 a 18)')
+        inicio.solicitar_rapido()
+        self.assertEqual(self.nav.actual.titulo,'Buscar servicio')
+        form=self.formulario()
+        self.assertEqual(form.domicilio.get(),'Casa ficticia para una prueba')
+        self.assertEqual(form.fecha.get(),manana)
+        self.assertEqual(form.horario.get(),'Tarde (12 a 18)')
+        self.assertFalse(form.acepta_politicas.get())
+        self.assertIsNone(self.root._solicitud_rapida)
+        self.assertEqual(datos.obtener_solicitudes(),[])
+
+    def test_solicitud_rapida_no_sobrescribe_un_borrador_existente(self):
+        form=self.formulario()
+        form.nombre.set('Borrador a conservar')
+        form.domicilio.set('Dirección anterior del borrador')
+        inicio=self.root.inicio.cliente
+        inicio.oficio.set('Plomería')
+        inicio.direccion.set('Otra dirección para ejemplo')
+        inicio.solicitar_rapido()
+        self.assertIs(self.formulario(),form)
+        self.assertEqual(form.domicilio.get(),'Dirección anterior del borrador')
 
     def test_no_descarta_borrador_al_elegir_otra_persona_sin_confirmar(self):
         original = self.formulario()
@@ -131,6 +161,7 @@ class NavegacionTests(unittest.TestCase):
         self.assertEqual(cotizacion.titulo, 'Cotización de ejemplo')
         self.assertEqual(widgets(self.root, tk.Toplevel), [])
         importe = widgets(cotizacion, ttk.Entry)[0]
+        importe.delete(0,'end')
         importe.insert(0, '500')
         widgets(cotizacion, tk.Text)[0].insert('1.0', 'Revisión y reparación de ejemplo')
         boton(cotizacion, 'Guardar cotización').invoke()

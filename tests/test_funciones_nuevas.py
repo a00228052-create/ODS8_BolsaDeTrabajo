@@ -38,7 +38,7 @@ class DatosDemoFixture(unittest.TestCase):
 
     def crear(self, trabajador='1', **campos):
         return datos.guardar_solicitud('Cliente de ejemplo', 'demo@example.test', 'Lugar ficticio',
-                                      'Reparar una fuga', 'serv-plomeria', trabajador, **campos)
+                                      'Reparar una fuga', 'serv-plomeria', trabajador, acepta_politicas=True, **campos)
 
     def finalizar(self, solicitud, importe):
         cotizacion = datos.registrar_cotizacion(solicitud, importe, True, 'Condiciones de ejemplo')
@@ -65,11 +65,13 @@ class FuncionesNuevasTests(DatosDemoFixture):
 
     def test_disponibles_aparecen_primero(self):
         trabajadores = datos.obtener_trabajadores(orden='disponibilidad')
-        self.assertEqual(trabajadores[-1]['id'], '4')
-        self.assertTrue(all(t['disponible'] for t in trabajadores[:-1]))
+        disponibilidad = [t['disponible'] for t in trabajadores]
+        self.assertEqual(disponibilidad, sorted(disponibilidad, reverse=True))
+        self.assertIn(False, disponibilidad)
+        self.assertIn(True, disponibilidad)
 
     def test_reparto_suma_el_total_y_redondea_centavos(self):
-        self.assertEqual(datos.desglosar_importe(500), {'total': 500, 'comision': 50, 'neto': 450, 'porcentaje': 10})
+        self.assertEqual(datos.desglosar_importe(500), {'total': 500, 'comision': 75, 'neto': 425, 'porcentaje': 15})
         for importe in ['0.01', '0.05', '0.15', '19.99', '200.35', '999999.99', '10.005']:
             reparto = datos.desglosar_importe(importe)
             self.assertEqual(Decimal(str(reparto['comision'])) + Decimal(str(reparto['neto'])),
@@ -88,8 +90,8 @@ class FuncionesNuevasTests(DatosDemoFixture):
         datos.aceptar_cotizacion(qid)
         datos.cancelar_solicitud(cancelada)
         resumen = datos.resumen_negocio()
-        self.assertEqual(resumen['comisiones'], 50)
-        self.assertEqual(resumen['neto_trabajadores'], 450)
+        self.assertEqual(resumen['comisiones'], 75)
+        self.assertEqual(resumen['neto_trabajadores'], 425)
         self.assertEqual(resumen['servicios_finalizados'], 1)
 
     def test_porcentaje_de_la_cotizacion_no_cambia_despues(self):
@@ -99,7 +101,7 @@ class FuncionesNuevasTests(DatosDemoFixture):
             datos.aceptar_cotizacion(qid)
             datos.actualizar_estado(sid, 'en_proceso')
             datos.actualizar_estado(sid, 'completada')
-            self.assertEqual(datos.resumen_negocio()['comisiones'], 50)
+            self.assertEqual(datos.resumen_negocio()['comisiones'], 75)
         self.assertEqual(datos.obtener_solicitudes()[0]['importe'], 500)
 
     def test_plan_no_duplica_periodo_y_no_borra_historial(self):
@@ -109,7 +111,7 @@ class FuncionesNuevasTests(DatosDemoFixture):
         datos.cancelar_plan_pro('1')
         self.assertEqual(datos.obtener_plan('1')['plan'], 'basico')
         self.assertEqual(datos.activar_plan_pro('1'), primero)
-        self.assertEqual(datos.resumen_negocio()['suscripciones'], 149)
+        self.assertEqual(datos.resumen_negocio()['suscripciones'], 299)
         datos.inicializar_base()
         self.assertEqual(datos.obtener_plan('1')['plan'], 'pro')
 
@@ -118,10 +120,10 @@ class FuncionesNuevasTests(DatosDemoFixture):
         with datos.conexion() as con:
             con.execute('UPDATE suscripciones_demo SET vence=?', ((date.today() - timedelta(days=1)).isoformat(),))
         self.assertEqual(datos.obtener_plan('1')['plan'], 'basico')
-        self.assertEqual(datos.resumen_negocio()['suscripciones'], 149)
+        self.assertEqual(datos.resumen_negocio()['suscripciones'], 299)
         self.assertEqual(datos.resumen_negocio()['planes_activos'], 0)
         datos.activar_plan_pro('1')
-        self.assertEqual(datos.resumen_negocio()['suscripciones'], 298)
+        self.assertEqual(datos.resumen_negocio()['suscripciones'], 598)
 
     def test_agenda_filtra_por_trabajador_y_excluye_cerrados(self):
         abierta = self.crear(horario='Tarde (12 a 18)', urgencia='Lo antes posible')
@@ -144,9 +146,9 @@ class FuncionesNuevasTests(DatosDemoFixture):
         datos.activar_plan_pro('1')
         datos.activar_plan_pro('2')
         resumen = datos.resumen_negocio()
-        self.assertEqual(resumen['total_ofivanta'], 348)
+        self.assertEqual(resumen['total_ofivanta'], 673)
         self.assertEqual(resumen['planes_activos'], 2)
-        self.assertEqual(datos.resumen_negocio('1')['total_ofivanta'], 199)
+        self.assertEqual(datos.resumen_negocio('1')['total_ofivanta'], 374)
 
     def test_actualiza_base_anterior_sin_perder_solicitudes(self):
         import sqlite3
@@ -177,23 +179,23 @@ class FuncionesNuevasTests(DatosDemoFixture):
         datos.activar_plan_pro('1')
         nueva=datos.registrar_cotizacion(sid,500,True,'Propuesta con Pro')
         cuotas={q['id']:q for q in datos.obtener_solicitud(sid)['cotizaciones']}
-        self.assertEqual(cuotas[anterior]['desglose']['comision'],50)
-        self.assertEqual(cuotas[nueva]['desglose']['comision'],35)
+        self.assertEqual(cuotas[anterior]['desglose']['comision'],75)
+        self.assertEqual(cuotas[nueva]['desglose']['comision'],50)
         datos.cancelar_plan_pro('1')
         datos.aceptar_cotizacion(nueva)
         datos.actualizar_estado(sid,'en_proceso')
         datos.actualizar_estado(sid,'completada')
-        self.assertEqual(datos.resumen_negocio()['comisiones'],35)
+        self.assertEqual(datos.resumen_negocio()['comisiones'],50)
 
     def test_comparador_incluye_mensualidad_y_casos_sin_trabajo(self):
         resultado=datos.comparar_planes(500,20)
         self.assertEqual(resultado['volumen'],10000)
-        self.assertEqual(resultado['neto_basico'],9000)
-        self.assertEqual(resultado['neto_pro'],9151)
-        self.assertEqual(resultado['diferencia'],151)
+        self.assertEqual(resultado['neto_basico'],8500)
+        self.assertEqual(resultado['neto_pro'],8701)
+        self.assertEqual(resultado['diferencia'],201)
         resultado=datos.comparar_planes(500,0)
         self.assertEqual(resultado['neto_basico'],0)
-        self.assertEqual(resultado['neto_pro'],-149)
+        self.assertEqual(resultado['neto_pro'],-299)
         for cantidad in [-1,'1.5','a',True,10001]:
             with self.subTest(cantidad=cantidad),self.assertRaises(ValueError):
                 datos.comparar_planes(500,cantidad)
@@ -216,13 +218,16 @@ class VentanasNuevasTests(DatosDemoFixture):
 
     def abrir_menu(self):
         with patch('src.app.main.tk.Tk', return_value=self.root), patch.object(self.root, 'mainloop'):
-            main()
+            main(requerir_sesion=False)
         return self.root.inicio
 
     def test_pro_se_activa_desde_la_interfaz_y_habilita_agenda(self):
         sid = self.crear()
         home = self.abrir_menu()
         boton(self.root, 'Planes e ingresos').invoke()
+        home.proveedor_combo.set(next(t['nombre'] for t in datos.obtener_trabajadores() if t['id']=='1'))
+        home.proveedor_combo.event_generate('<<ComboboxSelected>>')
+        self.root.update()
         self.assertEqual(home.agenda.get_children(), ())
         with patch('src.app.win_home.messagebox.askyesno', return_value=True):
             boton(self.root, 'Simular Pro').invoke()
@@ -243,13 +248,14 @@ class VentanasNuevasTests(DatosDemoFixture):
         next(w for w in widgets(win, ttk.Checkbutton) if w.cget('text') == 'Mis favoritos').invoke()
         self.assertEqual(win.tabla.get_children(), ('2|serv-plomeria',))
         boton(win, 'Restablecer filtros').invoke()
-        self.assertEqual(len(win.tabla.get_children()), 10)
+        self.assertEqual(len(win.tabla.get_children()), len(datos.obtener_trabajadores()))
 
     def test_formulario_conserva_preferencias(self):
         servicio = next(s for s in datos.obtener_servicios() if s['id'] == 'serv-plomeria')
         trabajador = next(t for t in datos.obtener_trabajadores() if t['id'] == '1')
         form = open_win_form(self.root, servicio, trabajador)
         form.nombre.set('Cliente ejemplo')
+        form.acepta_politicas.set(True);form.mayor_edad.set(True)
         form.contacto.set('demo@example.test')
         form.domicilio.set('Lugar ficticio')
         form.horario.set('Tarde (12 a 18)')
@@ -276,6 +282,7 @@ class VentanasNuevasTests(DatosDemoFixture):
         lista.tabla.selection_set('1|serv-plomeria')
         boton(lista,'Solicitar servicio').invoke()
         form=self.root.navegador.paginas['Solicitar servicio']
+        form.formulario.acepta_politicas.set(True);form.formulario.mayor_edad.set(True)
         entradas=[w for w in widgets(form,ttk.Entry) if not isinstance(w,ttk.Combobox)]
         for entrada,texto in zip(entradas[:3],['Cliente ejemplo','demo@example.test','Lugar ficticio']):
             entrada.insert(0,texto)

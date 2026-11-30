@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from src.core import datos
+from src.core.catalogo import SERVICIOS, TRABAJADORES
 
 
 class DatosTests(unittest.TestCase):
@@ -20,25 +21,25 @@ class DatosTests(unittest.TestCase):
     def crear(self,**cambios):
         campos=dict(cliente="Cliente de prueba",contacto="4771234567",domicilio="Domicilio ficticio",
             descripcion="Revisar fuga de agua",servicio_id="serv-plomeria",trabajador_id="1",
-            fecha=(date.today()+timedelta(days=1)).isoformat())
+            fecha=(date.today()+timedelta(days=1)).isoformat(),acepta_politicas=True)
         campos.update(cambios)
         return datos.guardar_solicitud(**campos)
 
     def test_catalogo_no_se_duplica(self):
         for _ in range(3):datos.inicializar_base()
-        self.assertEqual(len(datos.obtener_servicios()),8)
-        self.assertEqual(len(datos.obtener_trabajadores()),10)
+        self.assertEqual(len(datos.obtener_servicios()),len(SERVICIOS))
+        self.assertEqual(len(datos.obtener_trabajadores()),len(TRABAJADORES))
 
     def test_busqueda_sin_acentos_y_disponibilidad(self):
-        self.assertEqual(len(datos.obtener_trabajadores(busqueda="PLOMERIA")),2)
+        self.assertEqual(len(datos.obtener_trabajadores(busqueda="PLOMERIA")),3)
         trabajadores=datos.obtener_trabajadores("serv-electricidad",solo_disponibles=True)
-        self.assertEqual([t["id"] for t in trabajadores],["3"])
+        self.assertEqual({t["id"] for t in trabajadores},{"3", "42"})
         self.assertTrue(all("Norte" in t["zona"] for t in datos.obtener_trabajadores(busqueda="norte")))
 
     def test_guarda_diccionario_del_formulario(self):
         identificador=datos.guardar_solicitud({"cliente":" Persona ","contacto":"persona@example.test",
             "domicilio":" Lugar de ejemplo ","descripcion":" Trabajo de ejemplo ",
-            "fecha_deseada":date.today().isoformat(),"servicio":{"id":"serv-plomeria"},"trabajador":{"id":"1"}})
+            "fecha_deseada":date.today().isoformat(),"servicio":{"id":"serv-plomeria"},"trabajador":{"id":"1"},"acepta_politicas":True})
         guardada=datos.obtener_solicitud(identificador)
         self.assertEqual(guardada["cliente"],"Persona")
         self.assertEqual(guardada["estado"],"pendiente")
@@ -109,7 +110,7 @@ class DatosTests(unittest.TestCase):
     def test_consultas_con_apostrofes(self):
         sid=self.crear(cliente="Persona D'Ávila",descripcion="Revisar llave 'principal'; SELECT 1")
         self.assertEqual(datos.obtener_solicitud(sid)["cliente"],"Persona D'Ávila")
-        self.assertEqual(len(datos.obtener_servicios()),8)
+        self.assertEqual(len(datos.obtener_servicios()),len(SERVICIOS))
 
     def test_migracion_de_trabajadores_anteriores(self):
         ruta=Path(self.carpeta.name)/"anterior.sqlite3"
