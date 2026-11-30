@@ -1,7 +1,7 @@
 """Textos del prototipo y versión de las condiciones mostradas al usuario."""
 from hashlib import sha256
 
-VERSION = "2026-11-22.1"
+VERSION = "2026-11-30.2"
 ESTADOS_MEXICO = (
     "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas",
     "Chihuahua", "Ciudad de México", "Coahuila", "Colima", "Durango", "Estado de México",
@@ -76,6 +76,15 @@ Esta herramienta no exporta ni elimina la cuenta de acceso. El nombre y correo, 
 
 En un servicio comercial no bastará con esta herramienta: deberán autenticarse las solicitudes de derechos, definirse plazos y conservarse los registros que exija la ley. El responsable tendrá que explicar cuándo procede borrar, bloquear o conservar información. No se promete eliminación inmediata de cualquier registro legalmente necesario."""),
 }
+
+
+DOCUMENTOS['operacion'] = ('Antes de operar', '''La demostración no elimina responsabilidades de las partes. No se admite una exención general por daños, fraude o negligencia ni una renuncia a derechos del consumidor. El artículo 90 de la Ley Federal de Protección al Consumidor limita cláusulas de liberación y traslado de responsabilidad en contratos de adhesión.
+
+Los planes y comisiones son hipótesis del proyecto. Antes de cobrarlos debe revisarse la clasificación laboral real. El artículo 291-S de la Ley Federal del Trabajo prohíbe determinados cobros a personas trabajadoras de plataformas vinculados a la relación laboral. Si ese régimen resulta aplicable, deben rediseñarse los cobros y presupuestarse las obligaciones correspondientes. Llamar independiente al profesional no resuelve la clasificación.
+
+Antes de ofrecer servicios reales se necesitan operador identificado, contratos adecuados, atención de reclamaciones, privacidad y derechos ARCO completos, revisión fiscal y laboral, permisos por oficio y localidad y seguros efectivamente contratados cuando se ofrezcan. Ningún pago de demostración acredita cobertura.
+
+Fuentes: https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf y https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf. Consulta del 30 de noviembre de 2026.''')
 
 
 def huella():

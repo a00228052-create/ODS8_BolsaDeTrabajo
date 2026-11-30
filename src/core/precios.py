@@ -21,7 +21,7 @@ def validar_horas(horas):
     if isinstance(horas, bool):
         raise ValueError("Elige de media hora a doce horas, en intervalos de media hora.")
     try:
-        valor = Decimal(str(horas))
+        valor = Decimal(str(horas).replace(',', '.'))
     except (InvalidOperation, ValueError, TypeError):
         raise ValueError("Escribe una cantidad válida de horas.") from None
     if not valor.is_finite() or not Decimal("0.5") <= valor <= 12 or valor % Decimal("0.5"):
